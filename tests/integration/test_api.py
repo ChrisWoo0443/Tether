@@ -5,6 +5,19 @@ from tests.conftest import create_endpoint, create_tenant, requires_infra
 pytestmark = [pytest.mark.integration, requires_infra]
 
 
+async def test_cors_allows_dashboard_origin(api_client) -> None:
+    response = await api_client.options(
+        "/v1/metrics",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "X-API-Key",
+        },
+    )
+    assert response.status_code in {200, 204}
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
 async def test_healthz_ok(api_client) -> None:
     response = await api_client.get("/healthz")
     assert response.status_code == 200

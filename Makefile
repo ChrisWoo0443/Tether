@@ -1,4 +1,4 @@
-.PHONY: install test lint format up down
+.PHONY: install test lint format up down dashboard-install dashboard-build bench
 
 install:
 	python -m pip install -e ".[dev]"
@@ -19,3 +19,12 @@ up:
 
 down:
 	docker compose down -v
+
+dashboard-install:
+	cd dashboard && npm install
+
+dashboard-build:
+	cd dashboard && npm run build
+
+bench:
+	python benchmarks/run_benchmarks.py

@@ -87,6 +87,7 @@ export function handleSummary(data) {
   const reqs = data.metrics.http_reqs;
   const summary = {
     events_per_sec: reqs ? reqs.values.rate : null,
+    p50_ms: duration ? duration.values["p(50)"] : duration ? duration.values.med : null,
     p95_ms: duration ? duration.values["p(95)"] : null,
     p99_ms: duration ? duration.values["p(99)"] : null,
     fail_rate: failed ? failed.values.rate : null,

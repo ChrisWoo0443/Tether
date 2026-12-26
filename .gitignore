@@ -38,3 +38,9 @@ htmlcov/
 # Local data
 pgdata/
 *.log
+dump.rdb
+
+# Dashboard
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.vite/

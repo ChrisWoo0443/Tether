@@ -1,0 +1,79 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "receiver_url": "http://127.0.0.1:8081",
+  "spawn_workers": true,
+  "workers": 2,
+  "ingest": {
+    "duration_s": 20.146,
+    "concurrency": 32,
+    "accepted": 3098,
+    "failed": 0,
+    "events_per_sec": 153.78,
+    "latency": {
+      "count": 3098,
+      "p50_ms": 200.087,
+      "p95_ms": 301.73,
+      "p99_ms": 372.298,
+      "mean_ms": 207.257,
+      "min_ms": 36.996,
+      "max_ms": 418.893
+    }
+  },
+  "e2e_success": {
+    "events": 200,
+    "failure_rate": 0.0,
+    "elapsed_s": 1.675,
+    "deliveries_per_sec": 119.41,
+    "succeeded": 200,
+    "dead_letter": 0,
+    "attempt_latency": {
+      "count": 200,
+      "p50_ms": 67.5,
+      "p95_ms": 232.6,
+      "p99_ms": 297.37,
+      "mean_ms": 85.895,
+      "min_ms": 4.0,
+      "max_ms": 497.0
+    },
+    "attempts": 200
+  },
+  "e2e_retry_10pct": {
+    "events": 200,
+    "failure_rate": 0.1,
+    "elapsed_s": 32.692,
+    "deliveries_per_sec": 6.12,
+    "succeeded": 200,
+    "dead_letter": 0,
+    "attempt_latency": {
+      "count": 229,
+      "p50_ms": 42.0,
+      "p95_ms": 121.4,
+      "p99_ms": 153.24,
+      "mean_ms": 50.485,
+      "min_ms": 2.0,
+      "max_ms": 182.0
+    },
+    "attempts": 229
+  },
+  "idempotency": {
+    "concurrency": 64,
+    "status_202": 1,
+    "status_200": 63,
+    "other_statuses": [],
+    "unique_event_ids": 1,
+    "unique_delivery_id_sets": 1,
+    "deliveries_for_event": 1,
+    "passed": true
+  },
+  "chaos": {
+    "events": 40,
+    "saw_in_flight_before_kill": true,
+    "killed_pid": 8120,
+    "stale_lock_seconds": 60,
+    "reaper_interval_seconds": 30.0,
+    "succeeded": 40,
+    "dead_letter": 0,
+    "dropped": 0,
+    "passed": true
+  }
+}

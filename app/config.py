@@ -9,6 +9,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://tether:tether@127.0.0.1:5432/tether"
     redis_url: str = "redis://127.0.0.1:6379/0"
     tether_admin_token: str | None = None
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:4173,http://127.0.0.1:4173,"
+        "http://localhost:3000,http://127.0.0.1:3000"
+    )
+
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     worker_batch_size: int = 25
     worker_poll_interval_seconds: float = 0.5
