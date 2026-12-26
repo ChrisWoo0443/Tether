@@ -1,0 +1,174 @@
+import json
+import time
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.backoff import compute_backoff_seconds
+from app.config import Settings, get_settings
+from app.signing import sign_payload
+from worker.claim import DeliveryJob, load_job
+
+RECORD_ATTEMPT_SQL = text(
+    """
+    INSERT INTO delivery_attempts (
+        delivery_id, attempt_number, http_status, latency_ms, response_snippet, error
+    ) VALUES (
+        :delivery_id, :attempt_number, :http_status, :latency_ms, :response_snippet, :error
+    )
+    """
+)
+
+MARK_SUCCESS_SQL = text(
+    """
+    UPDATE deliveries
+    SET
+        status = 'succeeded',
+        attempt_count = :attempt_count,
+        last_http_status = :http_status,
+        last_error = NULL,
+        locked_at = NULL,
+        locked_by = NULL,
+        updated_at = NOW()
+    WHERE id = :delivery_id
+    """
+)
+
+MARK_RETRY_SQL = text(
+    """
+    UPDATE deliveries
+    SET
+        status = 'pending',
+        attempt_count = :attempt_count,
+        next_attempt_at = :next_attempt_at,
+        last_http_status = :http_status,
+        last_error = :error,
+        locked_at = NULL,
+        locked_by = NULL,
+        updated_at = NOW()
+    WHERE id = :delivery_id
+    """
+)
+
+MARK_DEAD_SQL = text(
+    """
+    UPDATE deliveries
+    SET
+        status = 'dead_letter',
+        attempt_count = :attempt_count,
+        last_http_status = :http_status,
+        last_error = :error,
+        locked_at = NULL,
+        locked_by = NULL,
+        updated_at = NOW()
+    WHERE id = :delivery_id
+    """
+)
+
+
+def build_webhook_body(job: DeliveryJob) -> bytes:
+    envelope = {
+        "id": str(job.event_id),
+        "type": job.event_type,
+        "created_at": job.event_created_at.isoformat(),
+        "data": job.payload,
+    }
+    return json.dumps(envelope, separators=(",", ":"), default=str).encode("utf-8")
+
+
+async def process_delivery(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    client: httpx.AsyncClient,
+    delivery_id: UUID,
+    settings: Settings | None = None,
+) -> None:
+    cfg = settings or get_settings()
+    job = await load_job(sessionmaker, delivery_id)
+    if job is None:
+        return
+
+    body = build_webhook_body(job)
+    timestamp = int(time.time())
+    signature = sign_payload(job.signing_secret, timestamp, body)
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": cfg.http_user_agent,
+        "X-Webhook-Id": str(job.delivery_id),
+        "X-Webhook-Signature": signature,
+        "X-Webhook-Timestamp": str(timestamp),
+        "X-Webhook-Event-Type": job.event_type,
+    }
+
+    timeout = httpx.Timeout(job.timeout_ms / 1000.0)
+    started = time.perf_counter()
+    http_status: int | None = None
+    snippet: str | None = None
+    error: str | None = None
+
+    try:
+        response = await client.post(job.url, content=body, headers=headers, timeout=timeout)
+        http_status = response.status_code
+        snippet = response.text[: cfg.response_snippet_bytes]
+        if not (200 <= response.status_code < 300):
+            error = f"HTTP {response.status_code}"
+    except httpx.TimeoutException as exc:
+        error = f"timeout: {exc}"
+    except httpx.HTTPError as exc:
+        error = f"http_error: {exc}"
+    except Exception as exc:  # noqa: BLE001 — worker must record unexpected send failures
+        error = f"error: {exc}"
+
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    attempt_number = job.attempt_count + 1
+    succeeded = error is None and http_status is not None and 200 <= http_status < 300
+
+    async with sessionmaker() as session, session.begin():
+        await session.execute(
+            RECORD_ATTEMPT_SQL,
+            {
+                "delivery_id": job.delivery_id,
+                "attempt_number": attempt_number,
+                "http_status": http_status,
+                "latency_ms": latency_ms,
+                "response_snippet": snippet,
+                "error": error,
+            },
+        )
+        if succeeded:
+            await session.execute(
+                MARK_SUCCESS_SQL,
+                {
+                    "delivery_id": job.delivery_id,
+                    "attempt_count": attempt_number,
+                    "http_status": http_status,
+                },
+            )
+        elif attempt_number >= job.max_attempts:
+            await session.execute(
+                MARK_DEAD_SQL,
+                {
+                    "delivery_id": job.delivery_id,
+                    "attempt_count": attempt_number,
+                    "http_status": http_status,
+                    "error": error,
+                },
+            )
+        else:
+            delay = compute_backoff_seconds(
+                attempt_number,
+                max_jitter_seconds=cfg.backoff_jitter_seconds,
+            )
+            next_attempt_at = datetime.now(UTC) + timedelta(seconds=delay)
+            await session.execute(
+                MARK_RETRY_SQL,
+                {
+                    "delivery_id": job.delivery_id,
+                    "attempt_count": attempt_number,
+                    "next_attempt_at": next_attempt_at,
+                    "http_status": http_status,
+                    "error": error,
+                },
+            )
