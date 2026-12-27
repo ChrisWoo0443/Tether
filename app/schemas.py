@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 
 class TenantCreate(BaseModel):
@@ -33,15 +33,34 @@ class EndpointCreate(BaseModel):
         return value
 
 
-class EndpointOut(BaseModel):
+class EndpointUpdate(BaseModel):
+    url: HttpUrl | None = None
+    is_active: bool | None = None
+    max_attempts: int | None = Field(default=None, ge=1, le=25)
+    timeout_ms: int | None = Field(default=None, ge=100, le=60_000)
+
+    @field_validator("url", "is_active", "max_attempts", "timeout_ms")
+    @classmethod
+    def reject_null(cls, value: Any) -> Any:
+        if value is None:
+            raise ValueError("may be omitted, but not null")
+        return value
+
+
+class EndpointSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     tenant_id: UUID
     url: str
-    signing_secret: str
     is_active: bool
     max_attempts: int
     timeout_ms: int
     created_at: datetime
+
+
+class EndpointOut(EndpointSummary):
+    signing_secret: str
 
 
 class EventCreate(BaseModel):

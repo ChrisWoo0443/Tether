@@ -106,6 +106,19 @@ curl -s -X POST http://localhost:8000/v1/endpoints \
   -d '{"url":"http://receiver:8081/webhook","signing_secret":"demo-secret","max_attempts":5,"timeout_ms":5000}'
 ```
 
+Manage endpoints:
+
+```bash
+curl -s http://localhost:8000/v1/endpoints -H "X-API-Key: $API_KEY"
+# stop sending new events (retries already queued still run)
+curl -s -X PATCH http://localhost:8000/v1/endpoints/$ENDPOINT_ID \
+  -H "X-API-Key: $API_KEY" -H 'Content-Type: application/json' -d '{"is_active":false}'
+# new signing secret, effective from the next send
+curl -s -X POST http://localhost:8000/v1/endpoints/$ENDPOINT_ID/rotate-secret -H "X-API-Key: $API_KEY"
+# only for endpoints with no deliveries (409 otherwise)
+curl -s -X DELETE http://localhost:8000/v1/endpoints/$ENDPOINT_ID -H "X-API-Key: $API_KEY"
+```
+
 Publish an event:
 
 ```bash
