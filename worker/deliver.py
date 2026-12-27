@@ -12,6 +12,7 @@ from app.backoff import compute_backoff_seconds
 from app.config import Settings, get_settings
 from app.signing import sign_payload
 from app.timeline import record_timeline
+from app.url_guard import BlockedAddressError, resolve_public_address
 from worker.claim import ClaimedDelivery, DeliveryJob, load_job
 
 logger = logging.getLogger(__name__)
@@ -123,13 +124,23 @@ async def process_delivery(
     try:
         # httpx timeouts are per read/write; this caps the whole request below the stale lock age.
         async with asyncio.timeout(job.timeout_ms / 1000.0):
+            url = httpx.URL(job.url)
+            extensions = {}
+            address = await resolve_public_address(job.url, cfg.private_endpoint_host_list())
+            if address is not None:
+                # Connect to the address just checked, so DNS cannot change in between.
+                headers["Host"] = url.netloc.decode("ascii")
+                extensions["sni_hostname"] = url.raw_host.decode("ascii")
+                url = url.copy_with(host=address)
             response = await client.post(
-                job.url, content=body, headers=headers, timeout=timeout
+                url, content=body, headers=headers, timeout=timeout, extensions=extensions
             )
         http_status = response.status_code
         snippet = response.text[: cfg.response_snippet_bytes]
         if not (200 <= response.status_code < 300):
             error = f"HTTP {response.status_code}"
+    except BlockedAddressError as exc:
+        error = f"blocked: {exc}"
     except TimeoutError:
         error = f"timeout: exceeded {job.timeout_ms} ms"
     except httpx.TimeoutException as exc:

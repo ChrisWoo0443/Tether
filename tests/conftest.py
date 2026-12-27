@@ -21,6 +21,7 @@ os.environ.setdefault(
     "postgresql+asyncpg://tether:tether@127.0.0.1:5432/tether",
 )
 os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/0")
+os.environ["PRIVATE_ENDPOINT_HOSTS"] = "127.0.0.1"
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 REDIS_URL = os.environ["REDIS_URL"]

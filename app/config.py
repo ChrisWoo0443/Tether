@@ -16,6 +16,12 @@ class Settings(BaseSettings):
         "http://localhost:3000,http://127.0.0.1:3000"
     )
 
+    # Comma-separated hostnames that may resolve to private addresses (local development).
+    private_endpoint_hosts: str = ""
+
+    def private_endpoint_host_list(self) -> list[str]:
+        return [host.strip() for host in self.private_endpoint_hosts.split(",") if host.strip()]
+
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 

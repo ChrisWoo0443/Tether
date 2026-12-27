@@ -166,6 +166,8 @@ Install [k6](https://k6.io/docs/get-started/installation/), start the API, then:
 TARGET_RPS=600 DURATION=30s k6 run benchmarks/k6_load_test.js
 ```
 
+The API must allow the receiver's private address: set `PRIVATE_ENDPOINT_HOSTS=localhost,127.0.0.1` for native processes, or pass `RECEIVER_URL=http://receiver:8081/webhook` against Compose.
+
 The script creates a tenant and endpoint, then drives `POST /v1/events` at a constant arrival rate and prints events/sec plus p50/p95/p99 ingest latency.
 
 The Python suite exercises ingest, end-to-end delivery, 10% receiver failures, idempotency, and worker crash recovery. It expects the API and mock receiver to already be running, and it spawns worker processes itself:
@@ -289,6 +291,7 @@ Canonical DDL lives in [`sql/schema.sql`](sql/schema.sql). Alembic revision `001
 | `DATABASE_URL` | local Postgres | Async SQLAlchemy URL |
 | `REDIS_URL` | local Redis | Token-bucket store |
 | `CORS_ORIGINS` | localhost dashboard origins | Comma-separated browser origins |
+| `PRIVATE_ENDPOINT_HOSTS` | unset | Comma-separated hostnames allowed to resolve to private addresses. All other endpoints must be public |
 | `TETHER_ADMIN_TOKEN` | unset | When set, `POST /v1/tenants` requires `X-Admin-Token` |
 | `WORKER_BATCH_SIZE` | 25 | Claim batch size |
 | `WORKER_CONCURRENCY` | 50 | Max deliveries in progress per worker |

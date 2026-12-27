@@ -91,7 +91,10 @@ async def run_worker() -> None:
         loop.add_signal_handler(sig, stop.set)
 
     logger.info("worker %s starting", worker_id)
-    limits = httpx.Limits(max_connections=settings.worker_concurrency)
+    # No keep-alive: connections are pooled by IP, which different hostnames can share.
+    limits = httpx.Limits(
+        max_connections=settings.worker_concurrency, max_keepalive_connections=0
+    )
 
     async with httpx.AsyncClient(limits=limits) as client:
         reaper_task = asyncio.create_task(
