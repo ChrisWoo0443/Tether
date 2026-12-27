@@ -1,0 +1,13 @@
+{
+  "tool": "k6 v2.4.0",
+  "scenario": "constant-arrival-rate",
+  "target_rps": 600,
+  "duration_s": 30,
+  "events_per_sec": 599.78,
+  "p50_ms": 3.88,
+  "p95_ms": 6.16,
+  "p99_ms": 42.37,
+  "fail_rate": 0,
+  "requests": 18003,
+  "notes": "Clean Postgres/Redis, API only (no worker drain during this ingest run). POST /v1/events with Redis token bucket and transactional fan-out to 1 endpoint. Apple M4 Pro, 14 cores, 24 GiB RAM."
+}

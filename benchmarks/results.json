@@ -4,56 +4,56 @@
   "spawn_workers": true,
   "workers": 2,
   "ingest": {
-    "duration_s": 20.146,
+    "duration_s": 20.044,
     "concurrency": 32,
-    "accepted": 3098,
+    "accepted": 13375,
     "failed": 0,
-    "events_per_sec": 153.78,
+    "events_per_sec": 667.28,
     "latency": {
-      "count": 3098,
-      "p50_ms": 200.087,
-      "p95_ms": 301.73,
-      "p99_ms": 372.298,
-      "mean_ms": 207.257,
-      "min_ms": 36.996,
-      "max_ms": 418.893
+      "count": 13375,
+      "p50_ms": 46.693,
+      "p95_ms": 59.951,
+      "p99_ms": 75.907,
+      "mean_ms": 47.874,
+      "min_ms": 27.034,
+      "max_ms": 104.618
     }
   },
   "e2e_success": {
     "events": 200,
     "failure_rate": 0.0,
-    "elapsed_s": 1.675,
-    "deliveries_per_sec": 119.41,
+    "elapsed_s": 2.157,
+    "deliveries_per_sec": 92.71,
     "succeeded": 200,
     "dead_letter": 0,
     "attempt_latency": {
       "count": 200,
-      "p50_ms": 67.5,
-      "p95_ms": 232.6,
-      "p99_ms": 297.37,
-      "mean_ms": 85.895,
-      "min_ms": 4.0,
-      "max_ms": 497.0
+      "p50_ms": 30.5,
+      "p95_ms": 87.05,
+      "p99_ms": 112.03,
+      "mean_ms": 37.06,
+      "min_ms": 3.0,
+      "max_ms": 143.0
     },
     "attempts": 200
   },
   "e2e_retry_10pct": {
     "events": 200,
     "failure_rate": 0.1,
-    "elapsed_s": 32.692,
-    "deliveries_per_sec": 6.12,
+    "elapsed_s": 32.954,
+    "deliveries_per_sec": 6.07,
     "succeeded": 200,
     "dead_letter": 0,
     "attempt_latency": {
-      "count": 229,
-      "p50_ms": 42.0,
-      "p95_ms": 121.4,
-      "p99_ms": 153.24,
-      "mean_ms": 50.485,
+      "count": 222,
+      "p50_ms": 25.0,
+      "p95_ms": 74.9,
+      "p99_ms": 123.0,
+      "mean_ms": 31.284,
       "min_ms": 2.0,
-      "max_ms": 182.0
+      "max_ms": 133.0
     },
-    "attempts": 229
+    "attempts": 222
   },
   "idempotency": {
     "concurrency": 64,
@@ -68,7 +68,7 @@
   "chaos": {
     "events": 40,
     "saw_in_flight_before_kill": true,
-    "killed_pid": 8120,
+    "killed_pid": 89940,
     "stale_lock_seconds": 60,
     "reaper_interval_seconds": 30.0,
     "succeeded": 40,

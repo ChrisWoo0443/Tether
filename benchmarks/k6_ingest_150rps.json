@@ -1,12 +1,13 @@
 {
-  "tool": "k6 v0.57.0",
+  "tool": "k6 v2.4.0",
   "scenario": "constant-arrival-rate",
   "target_rps": 150,
   "duration_s": 30,
-  "events_per_sec": 149.96,
-  "p50_ms": 7.63,
-  "p95_ms": 15.49,
-  "p99_ms": 26.52,
+  "events_per_sec": 149.99,
+  "p50_ms": 7.45,
+  "p95_ms": 13.11,
+  "p99_ms": 15.97,
   "fail_rate": 0,
-  "notes": "Clean Postgres/Redis, API only (no worker drain during this ingest run). POST /v1/events with Redis token bucket and transactional fan-out to 1 endpoint."
+  "requests": 4503,
+  "notes": "Same ingest path as the 600 RPS headline run, at the previous 150 RPS target. Clean Postgres/Redis, API only, no worker drain."
 }
