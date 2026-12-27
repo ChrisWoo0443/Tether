@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     worker_batch_size: int = 25
+    worker_concurrency: int = Field(default=50, ge=1)
     worker_poll_interval_seconds: float = 0.5
     reaper_interval_seconds: float = 30.0
     stale_lock_seconds: int = 60
