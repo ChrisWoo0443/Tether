@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     worker_concurrency: int = Field(default=50, ge=1)
     worker_poll_interval_seconds: float = 0.5
     reaper_interval_seconds: float = 30.0
-    stale_lock_seconds: int = 60
+    stale_lock_seconds: int = 90
     worker_shutdown_timeout_seconds: float = 30.0
 
     db_pool_size: int = 10

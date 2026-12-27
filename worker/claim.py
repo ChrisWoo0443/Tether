@@ -33,7 +33,8 @@ CLAIM_SQL = text(
         d.endpoint_id,
         d.tenant_id,
         d.attempt_count,
-        d.max_attempts
+        d.max_attempts,
+        d.locked_at
     """
 )
 
@@ -56,6 +57,8 @@ LOAD_SQL = text(
     JOIN events e ON e.id = d.event_id
     JOIN endpoints ep ON ep.id = d.endpoint_id
     WHERE d.id = :delivery_id
+      AND d.status = 'in_flight'
+      AND d.locked_at = :locked_at
     """
 )
 
@@ -68,6 +71,7 @@ class ClaimedDelivery:
     tenant_id: UUID
     attempt_count: int
     max_attempts: int
+    locked_at: datetime
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,7 @@ async def claim_batch(
             tenant_id=row["tenant_id"],
             attempt_count=row["attempt_count"],
             max_attempts=row["max_attempts"],
+            locked_at=row["locked_at"],
         )
         for row in rows
     ]
@@ -119,10 +124,14 @@ async def claim_batch(
 
 async def load_job(
     sessionmaker: async_sessionmaker[AsyncSession],
-    delivery_id: UUID,
+    claim: ClaimedDelivery,
 ) -> DeliveryJob | None:
     async with sessionmaker() as session:
-        row = (await session.execute(LOAD_SQL, {"delivery_id": delivery_id})).mappings().first()
+        row = (
+            await session.execute(
+                LOAD_SQL, {"delivery_id": claim.id, "locked_at": claim.locked_at}
+            )
+        ).mappings().first()
     if row is None:
         return None
     payload = row["payload"]

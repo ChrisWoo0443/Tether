@@ -22,7 +22,7 @@ flowchart LR
 
 **Delivery path.** Workers claim up to 25 due rows (never more than they have free slots, 50 by default) with `FOR UPDATE SKIP LOCKED`, mark them `in_flight`, and POST a signed JSON envelope. Every attempt is written to `delivery_attempts`. Success marks `succeeded`. Failure increments `attempt_count` and either schedules `next_attempt_at = NOW() + min(5 * 2^attempt, 300) + jitter` or moves the row to `dead_letter`.
 
-**Crash recovery.** A reaper runs every 30 seconds and returns `in_flight` rows whose `locked_at` is older than 60 seconds to `pending`. SIGTERM/SIGINT stops claiming and drains in-flight HTTP calls.
+**Crash recovery.** A reaper runs every 30 seconds and returns `in_flight` rows whose `locked_at` is older than 90 seconds to `pending`. A worker only saves a result if it still holds the lock it claimed with. SIGTERM/SIGINT stops claiming and drains in-flight HTTP calls.
 
 ## Quickstart
 
@@ -293,7 +293,7 @@ Canonical DDL lives in [`sql/schema.sql`](sql/schema.sql). Alembic revision `001
 | `WORKER_BATCH_SIZE` | 25 | Claim batch size |
 | `WORKER_CONCURRENCY` | 50 | Max deliveries in progress per worker |
 | `REAPER_INTERVAL_SECONDS` | 30 | Reaper period |
-| `STALE_LOCK_SECONDS` | 60 | In-flight lock timeout |
+| `STALE_LOCK_SECONDS` | 90 | In-flight lock timeout |
 
 ## Layout
 

@@ -30,7 +30,7 @@ async def test_worker_claim_success_records_attempt(
     assert [str(item.id) for item in claimed] == [delivery_id]
 
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
 
     listed = await api_client.get(
         "/v1/deliveries",
@@ -71,7 +71,7 @@ async def test_worker_retry_dead_letter_and_replay(
     async with httpx.AsyncClient() as client:
         claimed = await claim_batch(sessionmaker, "worker-retry", batch_size=25)
         assert len(claimed) == 1
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
 
         pending = await api_client.get(
             "/v1/deliveries",
@@ -90,7 +90,7 @@ async def test_worker_retry_dead_letter_and_replay(
 
         claimed_again = await claim_batch(sessionmaker, "worker-retry", batch_size=25)
         assert len(claimed_again) == 1
-        await process_delivery(sessionmaker, client, claimed_again[0].id)
+        await process_delivery(sessionmaker, client, claimed_again[0])
 
     dead = await api_client.get(
         "/v1/deliveries",
@@ -112,7 +112,7 @@ async def test_worker_retry_dead_letter_and_replay(
     async with httpx.AsyncClient() as client:
         claimed_replay = await claim_batch(sessionmaker, "worker-retry", batch_size=25)
         assert len(claimed_replay) == 1
-        await process_delivery(sessionmaker, client, claimed_replay[0].id)
+        await process_delivery(sessionmaker, client, claimed_replay[0])
 
     succeeded = await api_client.get(
         "/v1/deliveries",

@@ -96,7 +96,7 @@ async def test_successful_run_records_claim_post_attempt_success(
     delivery_id = ingested.json()["delivery_ids"][0]
     claimed = await claim_batch(sessionmaker, "worker-test", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
     assert await _kinds(sessionmaker, delivery_id) == [
         "queued",
         "claimed",
@@ -124,7 +124,7 @@ async def test_failed_attempt_with_tries_left_records_retry(
     state.failure_rate = 1.0
     claimed = await claim_batch(sessionmaker, "worker-retry", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
     kinds = await _kinds(sessionmaker, delivery_id)
     assert "retry_scheduled" in kinds
     assert "dead_letter" not in kinds
@@ -165,7 +165,7 @@ async def test_replay_records_replayed(api_client, sessionmaker, receiver_server
     state.failure_rate = 1.0
     claimed = await claim_batch(sessionmaker, "worker-replay", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
     replay = await api_client.post(
         f"/v1/deliveries/{delivery_id}/replay",
         headers={"X-API-Key": tenant["api_key"]},
@@ -185,7 +185,7 @@ async def _finish_success(api_client, sessionmaker, receiver_server, key: str):
     delivery_id = ingested.json()["delivery_ids"][0]
     claimed = await claim_batch(sessionmaker, "worker-api", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
     return tenant, delivery_id
 
 
@@ -302,7 +302,7 @@ async def test_replay_of_unrecorded_delivery_starts_recorded_timeline(
     state.failure_rate = 1.0
     claimed = await claim_batch(sessionmaker, "worker-old", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed[0].id)
+        await process_delivery(sessionmaker, client, claimed[0])
     async with sessionmaker() as session, session.begin():
         await session.execute(
             text("DELETE FROM delivery_timeline WHERE delivery_id = :id"),
@@ -316,7 +316,7 @@ async def test_replay_of_unrecorded_delivery_starts_recorded_timeline(
     state.failure_rate = 0.0
     claimed_again = await claim_batch(sessionmaker, "worker-old", batch_size=25)
     async with httpx.AsyncClient() as client:
-        await process_delivery(sessionmaker, client, claimed_again[0].id)
+        await process_delivery(sessionmaker, client, claimed_again[0])
     response = await api_client.get(
         f"/v1/deliveries/{delivery_id}/timeline",
         headers={"X-API-Key": tenant["api_key"]},

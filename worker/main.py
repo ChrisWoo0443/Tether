@@ -47,7 +47,7 @@ async def claim_loop(
                 logger.info("claimed %s deliveries", len(claimed))
             for item in claimed:
                 task = asyncio.create_task(
-                    process_delivery(sessionmaker, client, item.id, settings)
+                    process_delivery(sessionmaker, client, item, settings)
                 )
                 in_flight.add(task)
                 task.add_done_callback(in_flight.discard)
