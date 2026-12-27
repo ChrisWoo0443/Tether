@@ -192,6 +192,8 @@ python benchmarks/run_benchmarks.py
 
 ## Benchmarks
 
+The Mac figures below were measured before the worker concurrency, lock ownership and endpoint address checks were added.
+
 Measured on 2026-12-26 on a MacBook Pro with an **Apple M4 Pro** (14 cores, 24 GiB RAM) running macOS 27.0.1. FastAPI, 2 async workers, and the mock receiver ran as native host processes (Python 3.12.12, k6 v2.4.0). PostgreSQL 16.16 and Redis 7.4.12 ran in Docker Compose. Tables were truncated before each headline run.
 
 ### Sustained ingestion (`POST /v1/events`)
@@ -289,6 +291,43 @@ Retry throughput drops because the first backoff is `min(5 * 2^attempt, 300) + j
 | Dead letter | 0 |
 
 Raw outputs: [`benchmarks/k6_ingest_600rps.json`](benchmarks/k6_ingest_600rps.json), [`benchmarks/k6_ingest_150rps.json`](benchmarks/k6_ingest_150rps.json), [`benchmarks/results.json`](benchmarks/results.json).
+
+### Windows PC (AMD Ryzen 7 9850X3D)
+
+Measured on 2026-12-27 on an **AMD Ryzen 7 9850X3D** (8 cores, 16 threads, 32 GB RAM) running Windows 11 Home (build 26300). Everything, including k6 v2.4.0 and the benchmark script, ran in Linux containers on Docker 29.7.2 (16 CPUs, about 15 GiB available): Python 3.12.16, PostgreSQL 16.16, Redis 7.4.12. Each figure is from a single run, and other containers were using some CPU.
+
+This setup differs from the Mac one (app processes in containers rather than native), so the two are not a like-for-like hardware comparison.
+
+#### Sustained ingestion, k6 constant-arrival, 30s, no worker drain
+
+| Target RPS | Achieved | p50 | p95 | p99 | Failures |
+|------------|----------|-----|-----|-----|----------|
+| 150 | 149.92 | 5.65 ms | 6.76 ms | 8.88 ms | 0 |
+| 300 | 299.88 | 6.79 ms | 9.64 ms | 21.94 ms | 0 |
+| 600 | 365.39 | 74.26 ms | 2548.07 ms | 3838.20 ms | 0 |
+
+The 600 RPS target was not reached on this setup.
+
+Closed-loop ingest (32 clients, 2 workers draining, 20s): 6,291 accepted, 0 failed, **313.19 events/sec**, p50 / p95 / p99 of 100.83 / 117.32 / 127.63 ms.
+
+#### End-to-end delivery, 200 events, 2 workers
+
+| Metric | 0% failures | 10% HTTP 500s |
+|--------|-------------|---------------|
+| Succeeded | 200 / 200 | 200 / 200 |
+| Attempts | 200 | 226 |
+| Wall time | 1.265 s | 33.252 s |
+| Deliveries/sec | 158.09 | 6.01 |
+| Attempt latency p50 / p95 / p99 | 20.5 / 64.5 / 100.1 ms | 18.0 / 50.0 / 63.8 ms |
+
+#### Reliability
+
+| Check | Result |
+|-------|--------|
+| 64 concurrent requests with one `Idempotency-Key` | 1 event, 1 delivery |
+| Worker `SIGKILL`ed mid-flight (`STALE_LOCK_SECONDS=90`) | 40 / 40 succeeded, 0 dropped |
+
+Raw suite output: [`benchmarks/results_windows.json`](benchmarks/results_windows.json).
 
 ## Schema
 
