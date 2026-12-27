@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models import Tenant
 
-API_KEY_PREFIX = "hq_"
+API_KEY_PREFIX = "tether_"
 
 
 def hash_api_key(api_key: str) -> str:

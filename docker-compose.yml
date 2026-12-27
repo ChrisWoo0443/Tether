@@ -1,3 +1,5 @@
+name: tether
+
 services:
   postgres:
     image: postgres:16

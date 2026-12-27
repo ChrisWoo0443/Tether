@@ -29,7 +29,7 @@ async def test_healthz_ok(api_client) -> None:
 
 async def test_create_tenant_returns_api_key_once(api_client) -> None:
     created = await create_tenant(api_client, name="portfolio")
-    assert created["api_key"].startswith("hq_")
+    assert created["api_key"].startswith("tether_")
     assert created["name"] == "portfolio"
     assert "api_key_hash" not in created
 
