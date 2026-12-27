@@ -7,6 +7,7 @@ import type {
   ReplayOut,
   StatusFilter,
   TenantCreated,
+  Timeline,
 } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
@@ -88,6 +89,10 @@ export function fetchDeliveries(
 
 export function fetchAttempts(apiKey: string, deliveryId: string): Promise<Attempt[]> {
   return request<Attempt[]>(`/v1/deliveries/${deliveryId}/attempts`, {}, apiKey);
+}
+
+export function fetchTimeline(apiKey: string, deliveryId: string): Promise<Timeline> {
+  return request<Timeline>(`/v1/deliveries/${deliveryId}/timeline`, {}, apiKey);
 }
 
 export function replayDelivery(apiKey: string, deliveryId: string): Promise<ReplayOut> {

@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.timeline import record_timeline
+
 CLAIM_SQL = text(
     """
     WITH picked AS (
@@ -95,6 +97,13 @@ async def claim_batch(
             {"batch_size": batch_size, "worker_id": worker_id},
         )
         rows = result.mappings().all()
+        for row in rows:
+            await record_timeline(
+                session,
+                row["id"],
+                "claimed",
+                {"worker_id": worker_id},
+            )
     return [
         ClaimedDelivery(
             id=row["id"],

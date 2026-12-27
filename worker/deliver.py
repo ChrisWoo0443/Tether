@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.backoff import compute_backoff_seconds
 from app.config import Settings, get_settings
 from app.signing import sign_payload
+from app.timeline import record_timeline
 from worker.claim import DeliveryJob, load_job
 
 RECORD_ATTEMPT_SQL = text(
@@ -103,6 +104,14 @@ async def process_delivery(
     }
 
     timeout = httpx.Timeout(job.timeout_ms / 1000.0)
+    attempt_number = job.attempt_count + 1
+    async with sessionmaker() as session, session.begin():
+        await record_timeline(
+            session,
+            job.delivery_id,
+            "post_started",
+            {"attempt_number": attempt_number, "endpoint_url": job.url},
+        )
     started = time.perf_counter()
     http_status: int | None = None
     snippet: str | None = None
@@ -122,7 +131,6 @@ async def process_delivery(
         error = f"error: {exc}"
 
     latency_ms = int((time.perf_counter() - started) * 1000)
-    attempt_number = job.attempt_count + 1
     succeeded = error is None and http_status is not None and 200 <= http_status < 300
 
     async with sessionmaker() as session, session.begin():
@@ -137,6 +145,18 @@ async def process_delivery(
                 "error": error,
             },
         )
+        await record_timeline(
+            session,
+            job.delivery_id,
+            "attempt_finished",
+            {
+                "attempt_number": attempt_number,
+                "http_status": http_status,
+                "latency_ms": latency_ms,
+                "error": error,
+                "response_snippet": snippet,
+            },
+        )
         if succeeded:
             await session.execute(
                 MARK_SUCCESS_SQL,
@@ -146,6 +166,7 @@ async def process_delivery(
                     "http_status": http_status,
                 },
             )
+            await record_timeline(session, job.delivery_id, "succeeded", {})
         elif attempt_number >= job.max_attempts:
             await session.execute(
                 MARK_DEAD_SQL,
@@ -155,6 +176,12 @@ async def process_delivery(
                     "http_status": http_status,
                     "error": error,
                 },
+            )
+            await record_timeline(
+                session,
+                job.delivery_id,
+                "dead_letter",
+                {"attempt_number": attempt_number, "http_status": http_status, "error": error},
             )
         else:
             delay = compute_backoff_seconds(
@@ -171,4 +198,10 @@ async def process_delivery(
                     "http_status": http_status,
                     "error": error,
                 },
+            )
+            await record_timeline(
+                session,
+                job.delivery_id,
+                "retry_scheduled",
+                {"next_attempt_at": next_attempt_at.isoformat(), "attempt_number": attempt_number},
             )

@@ -80,3 +80,20 @@ export interface ReplayOut {
   attempt_count: number;
   next_attempt_at: string;
 }
+
+export interface TimelineStep {
+  index: number;
+  kind: string;
+  occurred_at: string;
+  inferred: boolean;
+  location: "api" | "postgres" | "worker" | "destination" | string;
+  blocker: string;
+  action: string;
+  detail: Record<string, unknown>;
+}
+
+export interface Timeline {
+  delivery_id: string;
+  source: "recorded" | "reconstructed";
+  steps: TimelineStep[];
+}

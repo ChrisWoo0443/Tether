@@ -142,3 +142,29 @@ class DeliveryAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class DeliveryTimeline(Base):
+    __tablename__ = "delivery_timeline"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ("
+            "'queued', 'claimed', 'post_started', 'attempt_finished', "
+            "'retry_scheduled', 'succeeded', 'dead_letter', 'reaped', 'replayed'"
+            ")",
+            name="delivery_timeline_kind_check",
+        ),
+        Index("idx_delivery_timeline_delivery", "delivery_id", "occurred_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    delivery_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("deliveries.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    detail: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )

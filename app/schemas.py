@@ -99,6 +99,23 @@ class ReplayOut(BaseModel):
     next_attempt_at: datetime
 
 
+class TimelineStepOut(BaseModel):
+    index: int
+    kind: str
+    occurred_at: datetime
+    inferred: bool
+    location: str
+    blocker: str
+    action: str
+    detail: dict[str, Any]
+
+
+class TimelineOut(BaseModel):
+    delivery_id: UUID
+    source: Literal["recorded", "reconstructed"]
+    steps: list[TimelineStepOut]
+
+
 class LatencySummary(BaseModel):
     p50: float | None
     p95: float | None

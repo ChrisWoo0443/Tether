@@ -82,3 +82,18 @@ CREATE TABLE IF NOT EXISTS delivery_attempts (
 
 CREATE INDEX IF NOT EXISTS idx_delivery_attempts_delivery
     ON delivery_attempts (delivery_id, attempt_number);
+
+CREATE TABLE IF NOT EXISTS delivery_timeline (
+    id           BIGSERIAL PRIMARY KEY,
+    delivery_id  UUID NOT NULL REFERENCES deliveries (id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL
+                 CHECK (kind IN (
+                     'queued', 'claimed', 'post_started', 'attempt_finished',
+                     'retry_scheduled', 'succeeded', 'dead_letter', 'reaped', 'replayed'
+                 )),
+    occurred_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    detail       JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_delivery_timeline_delivery
+    ON delivery_timeline (delivery_id, occurred_at, id);

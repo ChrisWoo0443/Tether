@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import enforce_rate_limit, get_session
 from app.models import Delivery, Endpoint, Event, Tenant
 from app.schemas import EventAccepted, EventCreate
+from app.timeline import record_timeline
 
 router = APIRouter(prefix="/v1/events", tags=["events"])
 
@@ -91,6 +92,12 @@ async def ingest_event(
         )
         session.add(delivery)
         await session.flush()
+        await record_timeline(
+            session,
+            delivery.id,
+            "queued",
+            {"event_id": str(inserted_id), "endpoint_url": endpoint.url},
+        )
         delivery_ids.append(delivery.id)
 
     await session.commit()

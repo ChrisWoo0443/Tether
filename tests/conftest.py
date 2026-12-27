@@ -133,7 +133,8 @@ async def clean_state() -> AsyncIterator[None]:
         try:
             await conn.execute(
                 """
-                TRUNCATE delivery_attempts, deliveries, events, endpoints, tenants
+                TRUNCATE delivery_timeline, delivery_attempts, deliveries,
+                    events, endpoints, tenants
                 RESTART IDENTITY CASCADE
                 """
             )

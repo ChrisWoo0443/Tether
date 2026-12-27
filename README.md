@@ -82,8 +82,9 @@ Dashboard workflow:
 2. Watch live metrics cards; toggle auto-refresh.
 3. Filter and page the deliveries table.
 4. Click a row to inspect every attempt.
-5. Use **Send new event** / **Replay same key** to demo ingest and idempotency.
-6. Replay a `dead_letter` delivery from the table or inspector.
+5. Click a finished delivery, then **Step through** to walk queued, claim, POST, retries, and the terminal state.
+6. Use **Send new event** / **Replay same key** to demo ingest and idempotency.
+7. Replay a `dead_letter` delivery from the table or inspector.
 
 ## curl examples
 

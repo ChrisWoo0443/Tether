@@ -379,6 +379,47 @@ tbody tr.selected {
   padding: 8px 12px;
 }
 
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stepper {
+  margin-top: 12px;
+}
+
+.stepper-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.stepper h3 {
+  margin: 0;
+}
+
+.stage-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.stage {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.stage.active {
+  color: var(--text);
+  border-color: var(--text);
+}
+
 @media (max-width: 900px) {
   .header,
   .toolbar {

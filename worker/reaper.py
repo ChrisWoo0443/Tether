@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.timeline import record_timeline
+
 logger = logging.getLogger(__name__)
 
 REAP_SQL = text(
@@ -31,6 +33,8 @@ async def reap_stale_locks(
     async with sessionmaker() as session, session.begin():
         result = await session.execute(REAP_SQL, {"stale_seconds": stale_seconds})
         rows = result.mappings().all()
+        for row in rows:
+            await record_timeline(session, row["id"], "reaped", {})
     ids = [row["id"] for row in rows]
     if ids:
         logger.warning("reaped %s stale in-flight deliveries", len(ids))

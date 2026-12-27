@@ -6,10 +6,11 @@ import {
   fetchDeliveries,
   fetchHealth,
   fetchMetrics,
+  fetchTimeline,
   replayDelivery,
   sendEvent,
 } from "./api";
-import type { Attempt, Delivery, MetricsSummary, StatusFilter } from "./types";
+import type { Attempt, Delivery, MetricsSummary, StatusFilter, Timeline } from "./types";
 
 const STORAGE_KEY = "tether.dashboard.apiKey";
 const DEFAULT_RECEIVER =
@@ -45,6 +46,30 @@ function statusLabel(status: string): string {
   return status.replace("_", " ");
 }
 
+const STAGES = ["api", "postgres", "worker", "destination"] as const;
+
+function locationLabel(location: string): string {
+  if (location === "api") return "API";
+  if (location === "postgres") return "Postgres";
+  if (location === "worker") return "Worker";
+  if (location === "destination") return "Destination";
+  return location;
+}
+
+function blockerLabel(blocker: string): string {
+  if (blocker === "none") return "Nothing";
+  if (blocker === "queue") return "Waiting in queue";
+  if (blocker === "worker_lock") return "Worker holds the lock";
+  if (blocker === "destination") return "Waiting on the endpoint";
+  if (blocker === "backoff") return "Waiting for retry";
+  if (blocker === "dead_letter") return "Parked in dead letter";
+  return blocker;
+}
+
+function isFinished(status: string): boolean {
+  return status === "succeeded" || status === "dead_letter";
+}
+
 export default function App() {
   const [apiKey, setApiKey] = useState(() => localStorage.getItem(STORAGE_KEY) ?? "");
   const [apiKeyDraft, setApiKeyDraft] = useState(apiKey);
@@ -57,6 +82,9 @@ export default function App() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Delivery | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [stepperOpen, setStepperOpen] = useState(false);
+  const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,13 +97,19 @@ export default function App() {
 
   const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
   const requestGen = useRef(0);
+  const selectedRef = useRef<Delivery | null>(null);
+  selectedRef.current = selected;
 
   const persistKey = (value: string) => {
     requestGen.current += 1;
     setApiKey(value);
     setApiKeyDraft(value);
     setSelected(null);
+    selectedRef.current = null;
     setAttempts([]);
+    setStepperOpen(false);
+    setTimeline(null);
+    setStepIndex(0);
     setCursorStack([null]);
     setError(null);
     setNotice(null);
@@ -114,22 +148,33 @@ export default function App() {
       setDeliveries(page.items);
       setNextCursor(page.next_cursor);
       setError(null);
-      if (selected) {
-        const updated = page.items.find((item) => item.id === selected.id);
+      const current = selectedRef.current;
+      if (current) {
+        const updated = page.items.find((item) => item.id === current.id);
         if (updated) {
           setSelected(updated);
+          selectedRef.current = updated;
+          if (
+            updated.status !== current.status ||
+            updated.updated_at !== current.updated_at
+          ) {
+            setStepperOpen(false);
+            setTimeline(null);
+            setStepIndex(0);
+          }
         }
         try {
-          const nextAttempts = await fetchAttempts(apiKey, selected.id);
-          if (gen !== requestGen.current) {
+          const nextAttempts = await fetchAttempts(apiKey, current.id);
+          if (gen !== requestGen.current || selectedRef.current?.id !== current.id) {
             return;
           }
           setAttempts(nextAttempts);
         } catch {
-          if (gen !== requestGen.current) {
+          if (gen !== requestGen.current || selectedRef.current?.id !== current.id) {
             return;
           }
           setSelected(null);
+          selectedRef.current = null;
           setAttempts([]);
         }
       }
@@ -139,7 +184,7 @@ export default function App() {
       }
       setError(err instanceof Error ? err.message : "Failed to load dashboard data");
     }
-  }, [apiKey, currentCursor, selected, statusFilter]);
+  }, [apiKey, currentCursor, statusFilter]);
 
   useEffect(() => {
     void refreshHealth();
@@ -180,10 +225,43 @@ export default function App() {
       return;
     }
     setSelected(delivery);
+    selectedRef.current = delivery;
+    setAttempts([]);
+    setStepperOpen(false);
+    setTimeline(null);
+    setStepIndex(0);
     try {
-      setAttempts(await fetchAttempts(apiKey, delivery.id));
+      const nextAttempts = await fetchAttempts(apiKey, delivery.id);
+      if (selectedRef.current?.id !== delivery.id) {
+        return;
+      }
+      setAttempts(nextAttempts);
     } catch (err) {
+      if (selectedRef.current?.id !== delivery.id) {
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to load attempts");
+    }
+  }
+
+  async function openStepper(delivery: Delivery) {
+    if (!apiKey) {
+      return;
+    }
+    try {
+      const nextTimeline = await fetchTimeline(apiKey, delivery.id);
+      const current = selectedRef.current;
+      if (!current || current.id !== delivery.id || !isFinished(current.status)) {
+        return;
+      }
+      setTimeline(nextTimeline);
+      setStepIndex(0);
+      setStepperOpen(true);
+    } catch (err) {
+      if (selectedRef.current?.id !== delivery.id) {
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Failed to load timeline");
     }
   }
 
@@ -454,7 +532,16 @@ export default function App() {
           <aside className="inspector">
             <div className="inspector-head">
               <h2>Delivery</h2>
-              <button type="button" onClick={() => setSelected(null)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected(null);
+                  selectedRef.current = null;
+                  setAttempts([]);
+                  setStepperOpen(false);
+                  setTimeline(null);
+                }}
+              >
                 Close
               </button>
             </div>
@@ -496,32 +583,139 @@ export default function App() {
                 Replay
               </button>
             ) : null}
-            <h3>Attempts</h3>
-            {attempts.length === 0 ? (
-              <p className="empty">No attempts recorded.</p>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>HTTP</th>
-                    <th>Latency</th>
-                    <th>Time</th>
-                    <th>Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attempts.map((attempt) => (
-                    <tr key={attempt.id}>
-                      <td className="mono">{attempt.attempt_number}</td>
-                      <td className="mono">{attempt.http_status ?? "—"}</td>
-                      <td className="mono">{formatMs(attempt.latency_ms)}</td>
-                      <td className="mono">{formatTime(attempt.created_at)}</td>
-                      <td className="mono wrap">{attempt.error || attempt.response_snippet || "—"}</td>
-                    </tr>
+            {isFinished(selected.status) && !stepperOpen ? (
+              <button type="button" onClick={() => void openStepper(selected)}>
+                Step through
+              </button>
+            ) : null}
+            {stepperOpen && timeline && isFinished(selected.status) ? (
+              <div className="stepper">
+                <div className="stepper-head">
+                  <h3>
+                    Step {stepIndex + 1} of {timeline.steps.length}
+                  </h3>
+                  <span className="muted">{timeline.source}</span>
+                </div>
+                {timeline.source === "recorded" && timeline.steps[0]?.kind === "replayed" ? (
+                  <p className="muted">timeline starts at replay</p>
+                ) : null}
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={stepIndex === 0}
+                    onClick={() => setStepIndex((index) => Math.max(0, index - 1))}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={stepIndex >= timeline.steps.length - 1}
+                    onClick={() =>
+                      setStepIndex((index) => Math.min(timeline.steps.length - 1, index + 1))
+                    }
+                  >
+                    Next
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStepperOpen(false);
+                    }}
+                  >
+                    Show attempts
+                  </button>
+                </div>
+                <div className="stage-bar" aria-label="Message location">
+                  {STAGES.map((stage) => (
+                    <span
+                      key={stage}
+                      className={timeline.steps[stepIndex]?.location === stage ? "stage active" : "stage"}
+                    >
+                      {locationLabel(stage)}
+                    </span>
                   ))}
-                </tbody>
-              </table>
+                </div>
+                {timeline.steps[stepIndex] ? (
+                  <dl className="meta">
+                    <div>
+                      <dt>Where</dt>
+                      <dd>{locationLabel(timeline.steps[stepIndex].location)}</dd>
+                    </div>
+                    <div>
+                      <dt>Blocking</dt>
+                      <dd>{blockerLabel(timeline.steps[stepIndex].blocker)}</dd>
+                    </div>
+                    <div>
+                      <dt>Tether</dt>
+                      <dd>{timeline.steps[stepIndex].action}</dd>
+                    </div>
+                    <div>
+                      <dt>Time</dt>
+                      <dd className="mono">{formatTime(timeline.steps[stepIndex].occurred_at)}</dd>
+                    </div>
+                    {timeline.steps[stepIndex].inferred ? (
+                      <div>
+                        <dt>Source</dt>
+                        <dd>inferred</dd>
+                      </div>
+                    ) : null}
+                    {timeline.steps[stepIndex].detail.http_status != null ||
+                    timeline.steps[stepIndex].detail.latency_ms != null ||
+                    timeline.steps[stepIndex].detail.error ? (
+                      <div>
+                        <dt>Attempt</dt>
+                        <dd className="mono wrap">
+                          {[
+                            timeline.steps[stepIndex].detail.http_status != null
+                              ? `HTTP ${String(timeline.steps[stepIndex].detail.http_status)}`
+                              : null,
+                            typeof timeline.steps[stepIndex].detail.latency_ms === "number"
+                              ? formatMs(timeline.steps[stepIndex].detail.latency_ms as number)
+                              : null,
+                            timeline.steps[stepIndex].detail.error
+                              ? String(timeline.steps[stepIndex].detail.error)
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : (
+                  <p className="empty">No timeline steps.</p>
+                )}
+              </div>
+            ) : (
+              <>
+                <h3>Attempts</h3>
+                {attempts.length === 0 ? (
+                  <p className="empty">No attempts recorded.</p>
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>HTTP</th>
+                        <th>Latency</th>
+                        <th>Time</th>
+                        <th>Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {attempts.map((attempt) => (
+                        <tr key={attempt.id}>
+                          <td className="mono">{attempt.attempt_number}</td>
+                          <td className="mono">{attempt.http_status ?? "—"}</td>
+                          <td className="mono">{formatMs(attempt.latency_ms)}</td>
+                          <td className="mono">{formatTime(attempt.created_at)}</td>
+                          <td className="mono wrap">{attempt.error || attempt.response_snippet || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </>
             )}
           </aside>
         ) : null}
