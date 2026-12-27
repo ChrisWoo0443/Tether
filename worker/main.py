@@ -14,6 +14,7 @@ from app.db import dispose_db, get_sessionmaker, init_db
 from worker.claim import claim_batch
 from worker.deliver import process_delivery
 from worker.reaper import reaper_loop
+from worker.transport import PerHostTransport
 
 logger = logging.getLogger(__name__)
 
@@ -91,12 +92,9 @@ async def run_worker() -> None:
         loop.add_signal_handler(sig, stop.set)
 
     logger.info("worker %s starting", worker_id)
-    # No keep-alive: connections are pooled by IP, which different hostnames can share.
-    limits = httpx.Limits(
-        max_connections=settings.worker_concurrency, max_keepalive_connections=0
-    )
+    transport = PerHostTransport(httpx.Limits(max_connections=settings.worker_concurrency))
 
-    async with httpx.AsyncClient(limits=limits) as client:
+    async with httpx.AsyncClient(transport=transport) as client:
         reaper_task = asyncio.create_task(
             reaper_loop(
                 sessionmaker,
