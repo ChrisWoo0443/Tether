@@ -12,10 +12,14 @@ flowchart LR
     Dash[React dashboard] -->|X-API-Key| API
     API -->|token bucket| Redis[(Redis 7)]
     API -->|events + deliveries| PG[(PostgreSQL 16)]
-    Worker[Worker pool] -->|SKIP LOCKED claim| PG
+    subgraph WorkerProcess[Worker process]
+        Worker[Delivery loop]
+        Reaper[Stale-lock reaper]
+    end
+    Worker -->|SKIP LOCKED claim + results| PG
+    Reaper -->|reset stale in_flight| PG
     Worker -->|HMAC-signed POST| Dest[Tenant endpoint]
-    Reaper[Stale-lock reaper] -->|reset in_flight| PG
-    Dest -.->|2xx / retry / DLQ| Worker
+    Dest -.->|HTTP response| Worker
 ```
 
 **Ingest path.** `POST /v1/events` authenticates `X-API-Key`, enforces a per-tenant Redis token bucket, and inserts the event with `ON CONFLICT (tenant_id, idempotency_key) DO NOTHING`. A new event returns `202` and fans out one `deliveries` row per active endpoint in the same transaction. A duplicate key returns `200` with the original `event_id`.
